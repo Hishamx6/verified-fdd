@@ -1,0 +1,65 @@
+name: "Verified Firewall & Terraform Guard"
+description: "Formally verified (Pure Lean 4) 5-tuple/6-tuple equivalence, shadow-rule, and reachability gate for Terraform, AWS SG/NACL, and iptables."
+branding:
+  icon: "shield"
+  color: "green"
+
+inputs:
+  mode:
+    description: "Gate mode: 'diff', 'audit', or 'forbid-reach'"
+    required: false
+    default: "diff"
+  format:
+    description: "Policy format: terraform, aws-sg, aws-nacl, iptables, text, json"
+    required: false
+    default: "terraform"
+  policy:
+    description: "Baseline policy file (for 'diff') or target policy file (for 'audit' / 'forbid-reach')"
+    required: true
+  candidate:
+    description: "Candidate PR policy file (required when mode == 'diff')"
+    required: false
+    default: ""
+  src:
+    description: "Source IP/CIDR filter for 'forbid-reach'"
+    required: false
+    default: "0.0.0.0/0"
+  proto:
+    description: "Protocol filter for 'forbid-reach'"
+    required: false
+    default: "tcp"
+  dport:
+    description: "Destination port/range filter for 'forbid-reach'"
+    required: false
+    default: "22"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install verified-fdd CLI
+      shell: bash
+      run: python3 -m pip install --quiet "${{ github.action_path }}"
+
+    - name: Run Formally Verified Firewall Gate
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_FORMAT: ${{ inputs.format }}
+        INPUT_POLICY: ${{ inputs.policy }}
+        INPUT_CANDIDATE: ${{ inputs.candidate }}
+        INPUT_SRC: ${{ inputs.src }}
+        INPUT_PROTO: ${{ inputs.proto }}
+        INPUT_DPORT: ${{ inputs.dport }}
+      run: |
+        if [ "$INPUT_MODE" = "diff" ]; then
+          verified-fdd diff "$INPUT_POLICY" "$INPUT_CANDIDATE" -f "$INPUT_FORMAT"
+        elif [ "$INPUT_MODE" = "audit" ]; then
+          verified-fdd audit "$INPUT_POLICY" -f "$INPUT_FORMAT" --fail-on-conflict
+        elif [ "$INPUT_MODE" = "forbid-reach" ]; then
+          verified-fdd reach "$INPUT_POLICY" -f "$INPUT_FORMAT" \
+            --src "$INPUT_SRC" --proto "$INPUT_PROTO" --dport "$INPUT_DPORT" \
+            --ctstate NEW --action ALLOW --forbid
+        else
+          echo "Unsupported mode: $INPUT_MODE" >&2
+          exit 2
+        fi

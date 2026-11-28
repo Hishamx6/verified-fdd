@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-test:
+    name: Pure Lean 4 Proofs + Python Differential Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Cache Lean 4 toolchain and Lake build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.elan
+            .lake
+          key: lean-${{ runner.os }}-${{ hashFiles('lean-toolchain', 'lakefile.toml', 'lake-manifest.json') }}
+          restore-keys: |
+            lean-${{ runner.os }}-
+
+      - name: Install elan and pinned Lean 4 toolchain
+        run: |
+          if ! command -v lake >/dev/null 2>&1; then
+            curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/lean" --version
+          "$HOME/.elan/bin/lake" --version
+
+      - name: Reject any sorry, admit, or custom axiom declarations
+        run: |
+          if grep -rnw -E 'sorry|admit|axiom' VerifiedFDD VerifiedFDD.lean Main.lean; then
+            echo "Forbidden sorry/admit/axiom token detected in Lean sources!"
+            exit 1
+          fi
+
+      - name: Build Pure Lean 4 proofs and native oracle (fail on warnings)
+        run: lake build --wfail
+
+      - name: Audit theorem kernel axioms
+        run: |
+          AXIOM_OUT="$(lake env lean scripts/check_axioms.lean)"
+          echo "$AXIOM_OUT"
+          if echo "$AXIOM_OUT" | grep -q "sorryAx"; then
+            echo "Kernel axiom audit failed: sorryAx detected!"
+            exit 1
+          fi
+
+      - name: Run compiled Lean 4 oracle self-test
+        run: ./.lake/build/bin/verified-fdd-oracle --self-test
+
+      - name: Install Python package and pytest
+        run: |
+          python -m pip install --upgrade pip pytest
+          python -m pip install -e .
+
+      - name: Run exhaustive, 5-tuple firewall, and live Lean differential tests
+        run: |
+          pytest -v
+          verified-fdd --help >/dev/null
+
+      - name: Verify Terraform PR Guard Demo catches silent SSH exposure
+        run: |
+          OUT="$(verified-fdd diff examples/terraform_ssh_leak/baseline_plan.json examples/terraform_ssh_leak/pr_leaky_plan.json -f terraform || true)"
+          echo "$OUT"
+          echo "$OUT" | grep -q "DIFFERENT: policy1=DENY vs policy2=ALLOW"
+          echo "$OUT" | grep -q "ctstate=NEW"

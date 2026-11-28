@@ -1,0 +1,10 @@
+name = "verified-fdd"
+version = "0.1.0"
+defaultTargets = ["VerifiedFDD", "verified-fdd-oracle"]
+
+[[lean_lib]]
+name = "VerifiedFDD"
+
+[[lean_exe]]
+name = "verified-fdd-oracle"
+root = "Main"

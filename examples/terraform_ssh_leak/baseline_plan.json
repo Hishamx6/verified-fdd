@@ -1,0 +1,32 @@
+{
+  "format_version": "1.2",
+  "planned_values": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_security_group.prod_api",
+          "type": "aws_security_group",
+          "name": "prod_api",
+          "values": {
+            "ingress": [
+              {
+                "description": "Public HTTPS",
+                "protocol": "tcp",
+                "from_port": 443,
+                "to_port": 443,
+                "cidr_blocks": ["0.0.0.0/0"]
+              },
+              {
+                "description": "Bastion SSH only",
+                "protocol": "tcp",
+                "from_port": 22,
+                "to_port": 22,
+                "cidr_blocks": ["10.10.0.0/16"]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}
