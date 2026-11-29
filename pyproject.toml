@@ -9,7 +9,7 @@ description = "Formally verified (Pure Lean 4) 5-Tuple Firewall & Cloud ACL Equi
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "verified-fdd contributors" }]
+authors = [{ name = "Hisham Mahamid (@Hishamx6)" }]
 keywords = ["firewall", "acl", "fdd", "aws-nacl", "security-groups", "nftables", "lean4", "formal-verification"]
 
 [project.scripts]
