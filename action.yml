@@ -1,5 +1,6 @@
 name: "Verified Firewall & Terraform Guard"
-description: "Formally verified (Pure Lean 4) 5-tuple/6-tuple equivalence, shadow-rule, and reachability gate for Terraform, AWS SG/NACL, and iptables."
+author: "Hisham Mahamid"
+description: "Pure Lean 4 verified 6-tuple firewall diff, shadow-rule, and reachability gate for Terraform, AWS, and iptables."
 branding:
   icon: "shield"
   color: "green"
